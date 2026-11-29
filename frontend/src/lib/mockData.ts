@@ -89,6 +89,7 @@ export function buildCustomColumnDefinition(col: CourseColumn): ColumnDefinition
     badgeText: theme.badgeText,
     dotColor: theme.dotColor,
     isCustom: true,
+    allow_student_move: col.allow_student_move ?? true,
     courseColumn: col,
   };
 }

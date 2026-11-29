@@ -5,7 +5,7 @@ import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { StudentTask, ColumnDefinition, CourseColumn, User } from '@/types';
 import { KanbanCard } from './KanbanCard';
-import { Plus, Inbox, CheckCircle2, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Inbox, CheckCircle2, Pencil, Trash2, Lock } from 'lucide-react';
 
 interface KanbanColumnProps {
   column: ColumnDefinition;
@@ -51,11 +51,19 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
       <div
         className={`px-4 py-3.5 border-b border-slate-200/80 dark:border-[#222222] flex items-center justify-between select-none ${column.headerBg}`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <span className={`w-2.5 h-2.5 rounded-full ${column.dotColor} shrink-0`} />
           <h3 className={`font-bold text-base tracking-tight truncate ${column.headerText}`}>
             {column.title}
           </h3>
+          {column.isCustom && column.allow_student_move === false && (
+            <span
+              title="Студентам запрещено перемещать задания в этот столбец"
+              className="text-slate-400 dark:text-neutral-500 shrink-0"
+            >
+              <Lock className="w-3.5 h-3.5" />
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">

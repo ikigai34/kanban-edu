@@ -233,6 +233,7 @@ async def create_course_column(
         title=col_in.title,
         order=order_val,
         color=col_in.color,
+        allow_student_move=col_in.allow_student_move,
     )
     db.add(column)
     await db.commit()

@@ -542,13 +542,18 @@ export default function Home() {
   };
 
   // Создание / редактирование кастомного столбца дисциплины
-  const handleSaveColumn = async (data: { title: string; color: string }) => {
+  const handleSaveColumn = async (data: {
+    title: string;
+    color: string;
+    allow_student_move: boolean;
+  }) => {
     if (!selectedCourseId || !isTeacher) return;
     try {
       if (editingColumn) {
         const updated = await updateCourseColumn(selectedCourseId, editingColumn.id, {
           title: data.title,
           color: data.color,
+          allow_student_move: data.allow_student_move,
         });
         setCustomColumns((prev) =>
           prev.map((c) => (c.id === updated.id ? updated : c))
@@ -562,6 +567,7 @@ export default function Home() {
         const created = await createCourseColumn(selectedCourseId, {
           title: data.title,
           color: data.color,
+          allow_student_move: data.allow_student_move,
         });
         setCustomColumns((prev) => [...prev, created]);
         addToast({

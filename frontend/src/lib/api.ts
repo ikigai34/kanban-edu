@@ -1,8 +1,8 @@
 import { User, Course, CourseColumn, Assignment, StudentTask, TaskStatus, UserRole } from '@/types';
 import { getCoursePrefs, saveCoursePrefs } from './storage';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-export const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
+export const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || '';
 
 export function getFullFileUrl(path: string | null | undefined): string | null {
   if (!path) return null;
@@ -334,7 +334,7 @@ export async function getCourseColumns(courseId: string): Promise<CourseColumn[]
 
 export async function createCourseColumn(
   courseId: string,
-  data: { title: string; order?: number | null; color?: string | null }
+  data: { title: string; order?: number | null; color?: string | null; allow_student_move?: boolean }
 ): Promise<CourseColumn> {
   return request<CourseColumn>(`/courses/${courseId}/columns`, {
     method: 'POST',
@@ -342,6 +342,7 @@ export async function createCourseColumn(
       title: data.title,
       order: data.order ?? null,
       color: data.color || 'indigo',
+      allow_student_move: data.allow_student_move ?? true,
     }),
   });
 }
@@ -349,7 +350,7 @@ export async function createCourseColumn(
 export async function updateCourseColumn(
   courseId: string,
   columnId: string,
-  data: { title?: string; order?: number; color?: string | null }
+  data: { title?: string; order?: number; color?: string | null; allow_student_move?: boolean }
 ): Promise<CourseColumn> {
   return request<CourseColumn>(`/courses/${courseId}/columns/${columnId}`, {
     method: 'PATCH',

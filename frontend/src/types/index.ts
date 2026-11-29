@@ -62,6 +62,7 @@ export interface CourseColumn {
   title: string;
   order: number;
   color?: string | null;
+  allow_student_move?: boolean;
   created_at: string;
 }
 
@@ -102,6 +103,7 @@ export interface ColumnDefinition {
   badgeText: string;
   dotColor: string;
   isCustom?: boolean;
+  allow_student_move?: boolean;
   courseColumn?: CourseColumn;
 }
 

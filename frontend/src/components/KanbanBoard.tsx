@@ -109,6 +109,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const [mounted, setMounted] = useState(false);
   const [activeTask, setActiveTask] = useState<StudentTask | null>(null);
   const [dragStartContainer, setDragStartContainer] = useState<string | null>(null);
+  const [dragStartStatus, setDragStartStatus] = useState<TaskStatus | null>(null);
 
   const sortedCustomColumns = useMemo(
     () => [...customColumns].sort((a, b) => a.order - b.order),
@@ -125,6 +126,14 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
       return t.column_id;
     }
     return isTaskInfo(t) ? 'info' : t.status;
+  };
+
+  const isStudentRestrictedContainer = (containerId: string): boolean => {
+    if (['on_review', 'revision', 'done'].includes(containerId)) {
+      return true;
+    }
+    const customCol = customColumns.find((c) => c.id === containerId);
+    return Boolean(customCol && customCol.allow_student_move === false);
   };
 
   useEffect(() => {
@@ -224,6 +233,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     if (task) {
       setActiveTask(task);
       setDragStartContainer(getTaskContainer(task));
+      setDragStartStatus(task.status);
     }
   };
 
@@ -261,13 +271,12 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     }
 
     // Ограничение для студента:
-    // Карточки в «На проверке», «На доработке» и «Сдано» студент может перемещать ТОЛЬКО внутри своего столбца!
-    // Также студент не может перетаскивать обычные задания в эти столбцы (сдача происходит через TaskDrawer)
+    // Карточки в «На проверке», «На доработке», «Сдано» и закрытых кастомных столбцах
+    // студент может перемещать ТОЛЬКО внутри своего столбца!
     if (!isTeacher) {
-      const restrictedColumns: TaskStatus[] = ['on_review', 'revision', 'done'];
       if (
-        restrictedColumns.includes(activeContainer as TaskStatus) ||
-        restrictedColumns.includes(overContainer as TaskStatus)
+        isStudentRestrictedContainer(activeContainer) ||
+        isStudentRestrictedContainer(overContainer)
       ) {
         return;
       }
@@ -300,8 +309,16 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     const newTargetCards = [...targetColumnCards];
     const isTargetCustom = customColumnIds.has(overContainer);
     const updatedActiveItem: StudentTask = isTargetCustom
-      ? { ...activeItem, column_id: overContainer }
-      : { ...activeItem, status: overContainer as TaskStatus, column_id: null };
+      ? {
+          ...activeItem,
+          status: dragStartStatus ?? activeItem.status,
+          column_id: overContainer,
+        }
+      : {
+          ...activeItem,
+          status: overContainer as TaskStatus,
+          column_id: null,
+        };
     newTargetCards.splice(insertIndex, 0, updatedActiveItem);
 
     // Присваиваем последовательные позиции 1, 2, 3...
@@ -326,6 +343,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     const initialContainer = dragStartContainer;
     setActiveTask(null);
     setDragStartContainer(null);
+    setDragStartStatus(null);
 
     if (!over) return;
 
@@ -351,10 +369,9 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
     // Ограничение для студента при смене колонки:
     if (!isTeacher && activeContainer !== overContainer) {
-      const restrictedColumns: TaskStatus[] = ['on_review', 'revision', 'done'];
       if (
-        restrictedColumns.includes(activeContainer as TaskStatus) ||
-        restrictedColumns.includes(overContainer as TaskStatus)
+        isStudentRestrictedContainer(activeContainer) ||
+        isStudentRestrictedContainer(overContainer)
       ) {
         return;
       }

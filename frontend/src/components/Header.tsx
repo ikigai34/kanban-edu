@@ -108,19 +108,19 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Название курса */}
         {selectedCourse && (
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 shrink-0">
             <span
               onClick={isTeacher ? onOpenCourseSettings : undefined}
-              className={`text-sm sm:text-base font-bold text-slate-900 dark:text-neutral-100 tracking-tight truncate max-w-[150px] sm:max-w-[220px] ${
+              className={`text-sm sm:text-base font-bold text-slate-900 dark:text-neutral-100 tracking-tight truncate max-w-[120px] xl:max-w-[180px] ${
                 isTeacher && onOpenCourseSettings
                   ? 'hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer flex items-center gap-1.5'
                   : ''
               }`}
               title={selectedCourse.title}
             >
-              <span>{selectedCourse.title}</span>
+              <span className="truncate">{selectedCourse.title}</span>
               {isTeacher && onOpenCourseSettings && (
-                <Settings className="w-3.5 h-3.5 text-slate-400 hover:text-slate-600 dark:hover:text-neutral-200 inline" />
+                <Settings className="w-3.5 h-3.5 text-slate-400 hover:text-slate-600 dark:hover:text-neutral-200 shrink-0" />
               )}
             </span>
             {/* Студент видит просто свою группу, преподаватель — интерактивные селекторы группы и студента */}
@@ -131,11 +131,11 @@ export const Header: React.FC<HeaderProps> = ({
             )}
 
             {isTeacher && (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="hidden xl:flex items-center gap-1.5 shrink-0">
                 <select
                   value={selectedGroup || 'all'}
                   onChange={(e) => onSelectGroup(e.target.value === 'all' ? null : e.target.value)}
-                  className="px-2.5 py-1 bg-slate-50 dark:bg-[#242424] hover:bg-slate-100 dark:hover:bg-[#2a2a2a] border border-slate-200/90 dark:border-[#383838] rounded-lg text-xs font-semibold text-slate-700 dark:text-neutral-200 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer shadow-2xs"
+                  className="px-2 py-1 bg-slate-50 dark:bg-[#242424] hover:bg-slate-100 dark:hover:bg-[#2a2a2a] border border-slate-200/90 dark:border-[#383838] rounded-lg text-xs font-semibold text-slate-700 dark:text-neutral-200 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer shadow-2xs"
                   title="Фильтр по учебной группе"
                 >
                   <option value="all">Все группы</option>
@@ -149,7 +149,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <select
                   value={selectedStudentId || 'all'}
                   onChange={(e) => onSelectStudent(e.target.value === 'all' ? null : e.target.value)}
-                  className="px-2.5 py-1 bg-slate-50 dark:bg-[#242424] hover:bg-slate-100 dark:hover:bg-[#2a2a2a] border border-slate-200/90 dark:border-[#383838] rounded-lg text-xs font-semibold text-slate-700 dark:text-neutral-200 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer shadow-2xs max-w-[145px] truncate"
+                  className="px-2 py-1 bg-slate-50 dark:bg-[#242424] hover:bg-slate-100 dark:hover:bg-[#2a2a2a] border border-slate-200/90 dark:border-[#383838] rounded-lg text-xs font-semibold text-slate-700 dark:text-neutral-200 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer shadow-2xs max-w-[130px] truncate"
                   title="Срез по конкретному студенту"
                 >
                   <option value="all">Все студенты</option>
@@ -165,7 +165,7 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         {/* Быстрый поиск */}
-        <div className="relative max-w-[220px] lg:max-w-[260px] w-full hidden md:block">
+        <div className="relative flex-1 min-w-[140px] max-w-[220px] hidden md:block">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           <input
             type="text"

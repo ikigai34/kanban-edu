@@ -81,12 +81,27 @@ async def move_task(
     if task.student_id != current_user.id and current_user.role not in (UserRole.ADMIN, UserRole.TEACHER):
         raise HTTPException(status_code=403, detail="нельзя перемещать чужую задачу")
 
+    # если задача меняет столбец и это студент — проверяем ограничения кастомных столбцов
+    if current_user.role == UserRole.STUDENT and task.column_id != move_data.column_id:
+        if task.column_id is not None:
+            current_col = await db.get(CourseColumn, task.column_id)
+            if current_col and not current_col.allow_student_move:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Студентам запрещено перемещать задания из этого столбца",
+                )
+
     # обновление статуса и позиции
     if move_data.column_id is not None:
         assignment = await db.get(Assignment, task.assignment_id)
         column = await db.get(CourseColumn, move_data.column_id)
         if not column or not assignment or column.course_id != assignment.course_id:
             raise HTTPException(status_code=404)
+        if current_user.role == UserRole.STUDENT and task.column_id != move_data.column_id and not column.allow_student_move:
+            raise HTTPException(
+                status_code=403,
+                detail="Студентам запрещено перемещать задания в этот столбец",
+            )
 
     task.status = move_data.status
     task.column_id = move_data.column_id
