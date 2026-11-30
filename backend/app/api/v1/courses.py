@@ -10,7 +10,8 @@ from app.models import CourseColumn
 from app.models.course import Course, CourseGroup
 from app.models.study_group import StudyGroup, GroupStudent
 from app.models.user import User, UserRole
-from app.models.student_task import StudentTask
+from app.models.assignment import Assignment
+from app.models.student_task import StudentTask, TaskStatus
 from app.schemas.course import CourseCreate, CourseUpdate, CourseResponse, CourseAssignGroup
 from app.schemas.study_group import StudyGroupResponse
 from app.schemas.course_column import CourseColumnCreate, CourseColumnUpdate, CourseColumnResponse
@@ -113,6 +114,40 @@ async def assign_group_to_course(
 
     link = CourseGroup(course_id=course_id, group_id=data.group_id)
     db.add(link)
+    await db.flush()
+
+    # Досоздаем карточки по уже существующим заданиям курса для студентов привязанной группы
+    assignments_res = await db.execute(
+        select(Assignment).where(Assignment.course_id == course_id)
+    )
+    assignments = assignments_res.scalars().all()
+    if assignments:
+        students_res = await db.execute(
+            select(GroupStudent.user_id).where(GroupStudent.group_id == data.group_id)
+        )
+        student_ids = students_res.scalars().all()
+        if student_ids:
+            existing_res = await db.execute(
+                select(StudentTask.student_id, StudentTask.assignment_id).where(
+                    StudentTask.assignment_id.in_([a.id for a in assignments]),
+                    StudentTask.student_id.in_(student_ids),
+                )
+            )
+            existing_pairs = set(existing_res.all())
+            new_tasks = [
+                StudentTask(
+                    student_id=s_id,
+                    assignment_id=a.id,
+                    status=TaskStatus.TODO,
+                    position=float(a.order),
+                )
+                for a in assignments
+                for s_id in student_ids
+                if (s_id, a.id) not in existing_pairs
+            ]
+            if new_tasks:
+                db.add_all(new_tasks)
+
     await db.commit()
     return {"message": f"группа {group.name} привязана к дисциплине {course.title}"}
 

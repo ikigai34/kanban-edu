@@ -208,10 +208,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onSuccess }) => {
                   onClick={() => handleQuickLogin('student')}
                   disabled={loading}
                   className="py-2 px-3 border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/70 dark:hover:bg-blue-900/50 text-blue-900 dark:text-blue-200 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs"
-                  title="user@togu.dv (Перелыгин Роман)"
+                  title="user@togu.dv (Иван Иванов)"
                 >
                   <GraduationCap className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  <span>Роман (Студент)</span>
+                  <span>Иван (Студент)</span>
                 </button>
 
                 <button

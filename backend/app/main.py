@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import os
 
 from fastapi import FastAPI, Depends, HTTPException
@@ -8,9 +9,17 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.seed import seed_demo_data
 from app.api.v1 import api_router
 
-app = FastAPI(title=settings.PROJECT_NAME)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await seed_demo_data()
+    yield
+
+
+app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

@@ -24,6 +24,14 @@ class AssignmentBase(BaseModel):
 class AssignmentCreate(AssignmentBase):
     course_id: uuid.UUID
 
+# данные для редактирования задания преподавателем
+class AssignmentUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=255)
+    description: str | None = Field(default=None)
+    file_url: str | None = Field(default=None)
+    order: int | None = Field(default=None, ge=0)
+    max_score: float | None = Field(default=None, ge=0)
+
 # Ответ апи
 class AssignmentResponse(AssignmentBase):
     id: uuid.UUID

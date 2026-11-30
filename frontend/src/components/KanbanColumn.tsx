@@ -14,7 +14,7 @@ interface KanbanColumnProps {
   onTagClick?: (tag: string) => void;
   onToggleBookmark?: (task: StudentTask) => void;
   currentUser: User | null;
-  onAddAssignment?: () => void;
+  onAddAssignment?: (columnId: string) => void;
   onEditColumn?: (column: CourseColumn) => void;
   onDeleteColumn?: (column: CourseColumn, taskCount: number) => void;
 }
@@ -100,8 +100,8 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
 
           {isTeacher && onAddAssignment && (
             <button
-              onClick={onAddAssignment}
-              title="Добавить задание"
+              onClick={() => onAddAssignment(column.id)}
+              title="Добавить карточку"
               className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-neutral-200 hover:bg-black/5 dark:hover:bg-white/10 rounded-md transition-colors"
             >
               <Plus className="w-4 h-4" />
@@ -149,11 +149,11 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
       {isTeacher && onAddAssignment && (
         <div className="p-3 pt-0">
           <button
-            onClick={onAddAssignment}
+            onClick={() => onAddAssignment(column.id)}
             className="w-full py-2 px-3 border border-dashed border-slate-300 dark:border-[#333333] hover:border-slate-400 dark:hover:border-[#444444] bg-white/60 dark:bg-[#1c1c1c] hover:bg-white dark:hover:bg-[#222222] rounded-xl text-xs font-semibold text-slate-700 dark:text-neutral-200 hover:text-slate-950 dark:hover:text-white transition-all flex items-center justify-center gap-1.5 shadow-2xs"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Добавить задание</span>
+            <span>Добавить карточку</span>
           </button>
         </div>
       )}

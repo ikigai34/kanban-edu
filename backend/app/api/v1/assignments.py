@@ -11,7 +11,7 @@ from app.models.course import Course, CourseGroup
 from app.models.study_group import GroupStudent
 from app.models.student_task import StudentTask, TaskStatus
 from app.models.user import User, UserRole
-from app.schemas.assignment import AssignmentCreate, AssignmentResponse
+from app.schemas.assignment import AssignmentCreate, AssignmentUpdate, AssignmentResponse
 from app.api.deps import get_current_user
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".doc", ".zip", ".rar", ".txt", ".png", ".jpg"}
@@ -147,3 +147,91 @@ async def upload_assignment_file(
     await db.commit()
     await db.refresh(assignment)
     return assignment
+
+
+# редактирование задания преподавателем
+@router.patch("/{assignment_id}", response_model=AssignmentResponse)
+async def update_assignment(
+        assignment_id: uuid.UUID,
+        assignment_in: AssignmentUpdate,
+        db: AsyncSession = Depends(get_db),
+        current_user: User = Depends(get_current_user),
+):
+    if current_user.role not in (UserRole.TEACHER, UserRole.ADMIN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="редактировать задания может только преподаватель",
+        )
+
+    result = await db.execute(select(Assignment).where(Assignment.id == assignment_id))
+    assignment = result.scalar_one_or_none()
+    if not assignment:
+        raise HTTPException(status_code=404, detail="задание не найдено")
+
+    course = await db.get(Course, assignment.course_id)
+    if not course or (course.teacher_id != current_user.id and current_user.role != UserRole.ADMIN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="у вас нет прав на редактирование этого задания",
+        )
+
+    update_data = assignment_in.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(assignment, field, value)
+
+    await db.commit()
+    await db.refresh(assignment)
+    return assignment
+
+
+# удаление задания преподавателем (вместе со всеми карточками студентов)
+@router.delete("/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_assignment(
+        assignment_id: uuid.UUID,
+        db: AsyncSession = Depends(get_db),
+        current_user: User = Depends(get_current_user),
+):
+    if current_user.role not in (UserRole.TEACHER, UserRole.ADMIN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="удалять задания может только преподаватель",
+        )
+
+    result = await db.execute(select(Assignment).where(Assignment.id == assignment_id))
+    assignment = result.scalar_one_or_none()
+    if not assignment:
+        raise HTTPException(status_code=404, detail="задание не найдено")
+
+    course = await db.get(Course, assignment.course_id)
+    if not course or (course.teacher_id != current_user.id and current_user.role != UserRole.ADMIN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="у вас нет прав на удаление этого задания",
+        )
+
+    files_to_delete: list[str] = []
+    if assignment.file_url and assignment.file_url.startswith("/uploads"):
+        files_to_delete.append(assignment.file_url)
+
+    task_files_res = await db.execute(
+        select(StudentTask.file_url).where(
+            StudentTask.assignment_id == assignment_id,
+            StudentTask.file_url.is_not(None),
+        )
+    )
+    files_to_delete.extend(
+        url for url in task_files_res.scalars().all() if url.startswith("/uploads")
+    )
+
+    await db.delete(assignment)
+    await db.commit()
+
+    for file_url in files_to_delete:
+        file_path = file_url.lstrip("/")
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+        except OSError:
+            pass
+
+    return None

@@ -44,7 +44,7 @@ interface KanbanBoardProps {
   onToggleBookmark?: (task: StudentTask) => void;
   currentUser: User | null;
   courseTitle: string;
-  onOpenCreateAssignment: () => void;
+  onOpenCreateAssignment: (columnId?: string) => void;
   onOpenCreateColumn?: () => void;
   onEditColumn?: (column: CourseColumn) => void;
   onDeleteColumn?: (column: CourseColumn, taskCount: number) => void;
@@ -493,7 +493,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 onTagClick={onTagClick}
                 onToggleBookmark={onToggleBookmark}
                 currentUser={currentUser}
-                onAddAssignment={onOpenCreateAssignment}
+                onAddAssignment={(targetColId) => onOpenCreateAssignment(targetColId)}
               />
             );
           })}
@@ -514,7 +514,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 onTagClick={onTagClick}
                 onToggleBookmark={onToggleBookmark}
                 currentUser={currentUser}
-                onAddAssignment={onOpenCreateAssignment}
+                onAddAssignment={(targetColId) => onOpenCreateAssignment(targetColId)}
                 onEditColumn={onEditColumn}
                 onDeleteColumn={onDeleteColumn}
               />

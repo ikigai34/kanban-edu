@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { StudentTask, User, TaskStatus, AttachmentFile, SubmissionFile } from '@/types';
-import { submitTask, gradeTask } from '@/lib/api';
+import { StudentTask, Assignment, User, TaskStatus, AttachmentFile, SubmissionFile } from '@/types';
+import { submitTask, gradeTask, updateAssignment, deleteAssignment } from '@/lib/api';
 import { MarkdownViewer } from './MarkdownViewer';
 import {
   X,
@@ -11,11 +11,13 @@ import {
   Upload,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   Clock,
   Send,
   MessageSquare,
   GitBranch,
   Trash2,
+  Pencil,
   Calendar,
   Award,
   FileArchive,
@@ -33,12 +35,15 @@ interface TaskDrawerProps {
   onTaskUpdated: (updatedTask: StudentTask) => void;
   onTeacherAction?: (data: {
     taskId: string;
+    studentId: string;
     taskTitle: string;
     status: TaskStatus;
     score?: number | null;
     teacherComment?: string | null;
   }) => void;
   onStudentSubmitted?: (task: StudentTask) => void;
+  onAssignmentUpdated?: (updatedAssignment: Assignment) => void;
+  onAssignmentDeleted?: (assignmentId: string) => void;
 }
 
 export const TaskDrawer: React.FC<TaskDrawerProps> = ({
@@ -49,6 +54,8 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
   onTaskUpdated,
   onTeacherAction,
   onStudentSubmitted,
+  onAssignmentUpdated,
+  onAssignmentDeleted,
 }) => {
   const [comment, setComment] = useState(task?.comment || '');
   const [repoUrl, setRepoUrl] = useState(task?.repo_url || '');
@@ -64,6 +71,19 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
   );
   const [teacherComment, setTeacherComment] = useState(task?.teacher_comment || '');
   const [isGrading, setIsGrading] = useState(false);
+
+  // Редактирование / удаление шаблона задания (для преподавателя)
+  const [isEditingAssignment, setIsEditingAssignment] = useState(false);
+  const [editTitle, setEditTitle] = useState(task?.assignment?.title || '');
+  const [editDescription, setEditDescription] = useState(task?.assignment?.description || '');
+  const [editMaxScore, setEditMaxScore] = useState(
+    task?.assignment?.max_score !== null && task?.assignment?.max_score !== undefined
+      ? task.assignment.max_score.toString()
+      : '100'
+  );
+  const [isSavingAssignment, setIsSavingAssignment] = useState(false);
+  const [isConfirmingDeleteAssignment, setIsConfirmingDeleteAssignment] = useState(false);
+  const [isDeletingAssignment, setIsDeletingAssignment] = useState(false);
 
   // Плавный запуск анимации выезда (slide-in) при монтировании
   const [isAnimatedIn, setIsAnimatedIn] = useState(false);
@@ -92,6 +112,15 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
       setSubmissionFiles(task.submission_files || []);
       setGradeScore(task.score !== null && task.score !== undefined ? task.score.toString() : '');
       setTeacherComment(task.teacher_comment || '');
+      setEditTitle(task.assignment?.title || '');
+      setEditDescription(task.assignment?.description || '');
+      setEditMaxScore(
+        task.assignment?.max_score !== null && task.assignment?.max_score !== undefined
+          ? task.assignment.max_score.toString()
+          : '100'
+      );
+      setIsEditingAssignment(false);
+      setIsConfirmingDeleteAssignment(false);
       setError(null);
       setSuccessMessage(null);
     }
@@ -112,6 +141,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
   if (!task) return null;
 
   const isTeacher = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
+  const isUnassignedPlaceholder = task.id.startsWith('unassigned-');
   const assignment = task.assignment;
   const isInfoCard =
     task.status === 'info' ||
@@ -210,6 +240,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
       if (onTeacherAction) {
         onTeacherAction({
           taskId: task.id,
+          studentId: task.student_id,
           taskTitle: task.assignment?.title.replace(/#[a-zA-Zа-яА-ЯёЁ0-9_-]+/g, '').trim() || 'Задание',
           status: newStatus,
           score: scoreNum,
@@ -239,6 +270,64 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
         c.id === item.id ? { ...c, done: !c.done } : c
       );
       onTaskUpdated({ ...task, checklist: updatedChecklist });
+    }
+  };
+
+  const handleStartEditAssignment = () => {
+    if (!assignment) return;
+    setEditTitle(assignment.title);
+    setEditDescription(assignment.description || '');
+    setEditMaxScore(
+      assignment.max_score !== null && assignment.max_score !== undefined
+        ? assignment.max_score.toString()
+        : '100'
+    );
+    setIsConfirmingDeleteAssignment(false);
+    setError(null);
+    setIsEditingAssignment(true);
+  };
+
+  const handleSaveAssignment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assignment) return;
+    const trimmedTitle = editTitle.trim();
+    if (trimmedTitle.length < 2) {
+      setError('Название задания должно содержать минимум 2 символа');
+      return;
+    }
+
+    setIsSavingAssignment(true);
+    setError(null);
+    try {
+      const parsedScore = editMaxScore.trim() === '' ? null : parseFloat(editMaxScore);
+      const updated = await updateAssignment(assignment.id, {
+        title: trimmedTitle,
+        description: editDescription.trim() || null,
+        max_score: isInfoCard ? 0 : parsedScore,
+      });
+      onAssignmentUpdated?.(updated);
+      setIsEditingAssignment(false);
+      setSuccessMessage('Задание успешно обновлено!');
+      setTimeout(() => setSuccessMessage(null), 3000);
+    } catch (err: any) {
+      setError(err.message || 'Не удалось обновить задание');
+    } finally {
+      setIsSavingAssignment(false);
+    }
+  };
+
+  const handleDeleteAssignment = async () => {
+    if (!assignment) return;
+    setIsDeletingAssignment(true);
+    setError(null);
+    try {
+      await deleteAssignment(assignment.id);
+      setIsConfirmingDeleteAssignment(false);
+      onAssignmentDeleted?.(assignment.id);
+    } catch (err: any) {
+      setError(err.message || 'Не удалось удалить задание');
+    } finally {
+      setIsDeletingAssignment(false);
     }
   };
 
@@ -372,14 +461,78 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
             )}
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-neutral-200 hover:bg-slate-100 dark:hover:bg-[#2a2a2a] rounded-xl transition-colors shrink-0"
-            title="Закрыть панель (Esc)"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            {isTeacher && assignment && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleStartEditAssignment}
+                  className={`p-2 rounded-xl transition-colors ${
+                    isEditingAssignment
+                      ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-neutral-200 hover:bg-slate-100 dark:hover:bg-[#2a2a2a]'
+                  }`}
+                  title="Редактировать задание"
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditingAssignment(false);
+                    setIsConfirmingDeleteAssignment((prev) => !prev);
+                  }}
+                  className={`p-2 rounded-xl transition-colors ${
+                    isConfirmingDeleteAssignment
+                      ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400'
+                      : 'text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                  }`}
+                  title="Удалить задание"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </>
+            )}
+            <button
+              onClick={onClose}
+              className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-neutral-200 hover:bg-slate-100 dark:hover:bg-[#2a2a2a] rounded-xl transition-colors"
+              title="Закрыть панель (Esc)"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
+
+        {/* Подтверждение удаления задания преподавателем */}
+        {isTeacher && assignment && isConfirmingDeleteAssignment && (
+          <div className="mx-6 mt-4 p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl space-y-3 animate-in fade-in">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              <p className="text-xs text-rose-900 dark:text-rose-200 font-medium leading-relaxed">
+                Удалить задание <b>«{assignment.title.replace(/#[a-zA-Zа-яА-ЯёЁ0-9_-]+/g, '').trim()}»</b>?
+                Карточки этого задания, сданные работы и оценки будут удалены у всех студентов.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDeleteAssignment}
+                disabled={isDeletingAssignment}
+                className="px-3.5 py-1.5 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-colors disabled:opacity-50"
+              >
+                {isDeletingAssignment ? 'Удаление...' : 'Подтвердить удаление'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsConfirmingDeleteAssignment(false)}
+                disabled={isDeletingAssignment}
+                className="px-3.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-neutral-300 hover:bg-white/70 dark:hover:bg-[#2a2a2a] rounded-lg transition-colors"
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Уведомления */}
         {successMessage && (
@@ -397,18 +550,101 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
 
         {/* Тело панели */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
-          {/* Блок 1: Описание с Markdown и интерактивным чеклистом */}
-          <section className="bg-slate-50/70 dark:bg-[#252525]/40 border border-slate-200/80 dark:border-[#2a2a2a] rounded-2xl p-5">
-            <h3 className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-3">
-              Описание задания
-            </h3>
-            <div className="text-sm">
-              <MarkdownViewer
-                content={assignment?.description}
-                onToggleTask={handleToggleTaskItem}
-              />
-            </div>
-          </section>
+          {/* Режим редактирования задания преподавателем */}
+          {isTeacher && assignment && isEditingAssignment ? (
+            <form
+              onSubmit={handleSaveAssignment}
+              className="bg-slate-50/80 dark:bg-[#252525]/60 border border-blue-200 dark:border-blue-800/60 rounded-2xl p-5 space-y-4 animate-in fade-in"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Редактирование задания</span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingAssignment(false)}
+                  className="text-xs text-slate-500 hover:text-slate-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+                >
+                  Отмена
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+                  Заголовок задания (можно использовать #теги)
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={255}
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#1c1c1c] border border-slate-200 dark:border-[#333333] rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-900 dark:text-neutral-100"
+                />
+              </div>
+
+              {!isInfoCard && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+                    Максимальный балл
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    value={editMaxScore}
+                    onChange={(e) => setEditMaxScore(e.target.value)}
+                    className="w-36 px-3 py-2 text-sm bg-white dark:bg-[#1c1c1c] border border-slate-200 dark:border-[#333333] rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-900 dark:text-neutral-100"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+                  Описание (поддерживается Markdown)
+                </label>
+                <textarea
+                  rows={5}
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  className="w-full p-2.5 text-xs font-mono bg-white dark:bg-[#1c1c1c] border border-slate-200 dark:border-[#333333] rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-900 dark:text-neutral-100"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsEditingAssignment(false)}
+                  disabled={isSavingAssignment}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-neutral-300 hover:bg-slate-200/70 dark:hover:bg-[#333333] rounded-xl transition-colors"
+                >
+                  Отмена
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingAssignment}
+                  className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs transition-all disabled:opacity-50"
+                >
+                  {isSavingAssignment ? 'Сохранение...' : 'Сохранить изменения'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            /* Блок 1: Описание с Markdown и интерактивным чеклистом */
+            <section className="bg-slate-50/70 dark:bg-[#252525]/40 border border-slate-200/80 dark:border-[#2a2a2a] rounded-2xl p-5">
+              <h3 className="text-xs font-bold text-slate-400 dark:text-neutral-500 uppercase tracking-wider mb-3">
+                Описание задания
+              </h3>
+              <div className="text-sm">
+                <MarkdownViewer
+                  content={assignment?.description}
+                  onToggleTask={handleToggleTaskItem}
+                />
+              </div>
+            </section>
+          )}
 
           {/* Блок 2: Прикрепленные файлы преподавателя */}
           <section>
@@ -472,8 +708,8 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
             </div>
           )}
 
-          {/* Блоки сдачи и оценки (только для обычных заданий) */}
-          {!isInfoCard && (
+          {/* Блоки сдачи и оценки (только для обычных заданий с привязанными студентами) */}
+          {!isInfoCard && !isUnassignedPlaceholder && (
             <>
               {/* Блок 3: Сдача работы студентом */}
           <section className="bg-slate-50/70 dark:bg-[#252525]/40 border border-slate-200/80 dark:border-[#2a2a2a] rounded-2xl p-5 space-y-4">
@@ -586,11 +822,11 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
             )}
           </section>
 
-          {/* Блок 4: Проверка преподавателем */}
-          <section className="bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40 rounded-2xl p-5 space-y-4">
-            <h3 className="text-xs font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-              <Award className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span>Рецензия и оценка преподавателя</span>
+          {/* Блок 4: Оценка работы преподавателем */}
+          <section className="bg-slate-50/70 dark:bg-[#252525]/40 border border-slate-200/80 dark:border-[#2a2a2a] rounded-2xl p-5 space-y-4">
+            <h3 className="text-xs font-bold text-slate-600 dark:text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
+              <Award className="w-4 h-4 text-slate-500 dark:text-neutral-400" />
+              <span>Оценить работу</span>
             </h3>
 
             <div>
@@ -605,25 +841,25 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                 value={gradeScore}
                 onChange={(e) => setGradeScore(e.target.value)}
                 disabled={!isTeacher}
-                className="w-36 px-3 py-2 text-sm font-bold bg-white dark:bg-[#1c1c1c] border border-slate-200 dark:border-[#333333] rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 disabled:bg-slate-100 dark:disabled:bg-[#202020]/60 disabled:text-slate-700 dark:disabled:text-neutral-500 dark:text-neutral-100"
+                className="w-36 px-3 py-2 text-sm font-bold bg-white dark:bg-[#1c1c1c] border border-slate-200 dark:border-[#333333] rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-[#202020]/60 disabled:text-slate-700 dark:disabled:text-neutral-500 dark:text-neutral-100"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
-                Текст рецензии / замечания:
+                Комментарий:
               </label>
               <textarea
                 rows={3}
                 placeholder={
                   isTeacher
-                    ? 'Укажите замечания или рекомендации по улучшению работы...'
-                    : 'Замечаний пока нет'
+                    ? 'Добавьте комментарий к работе...'
+                    : 'Комментариев пока нет'
                 }
                 value={teacherComment}
                 onChange={(e) => setTeacherComment(e.target.value)}
                 disabled={!isTeacher}
-                className="w-full p-2.5 text-sm bg-white dark:bg-[#1c1c1c] border border-slate-200 dark:border-[#333333] rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 disabled:bg-slate-100 dark:disabled:bg-[#202020]/60 disabled:text-slate-700 dark:disabled:text-neutral-500 dark:text-neutral-100 leading-relaxed placeholder-slate-400 dark:placeholder-neutral-500"
+                className="w-full p-2.5 text-sm bg-white dark:bg-[#1c1c1c] border border-slate-200 dark:border-[#333333] rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:bg-slate-100 dark:disabled:bg-[#202020]/60 disabled:text-slate-700 dark:disabled:text-neutral-500 dark:text-neutral-100 leading-relaxed placeholder-slate-400 dark:placeholder-neutral-500"
               />
             </div>
 

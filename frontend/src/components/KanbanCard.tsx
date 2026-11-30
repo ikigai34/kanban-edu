@@ -345,11 +345,11 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
 
           {task.teacher_comment && (
             <span
-              title="Есть рецензия преподавателя"
-              className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300/85 bg-amber-50/80 dark:bg-amber-500/15 px-2 py-0.5 rounded-md"
+              title="Есть комментарий преподавателя"
+              className="inline-flex items-center gap-1 text-slate-600 dark:text-neutral-300 bg-slate-100/80 dark:bg-white/5 px-2 py-0.5 rounded-md"
             >
-              <MessageSquare className="w-3 h-3 text-amber-600 dark:text-amber-400/80" />
-              <span>Рецензия</span>
+              <MessageSquare className="w-3 h-3 text-slate-500 dark:text-neutral-400" />
+              <span>Комментарий</span>
             </span>
           )}
         </div>

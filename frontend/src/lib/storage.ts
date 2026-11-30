@@ -6,98 +6,64 @@ const STORAGE_KEY_TASKS = 'kanban_edu_tasks_v5';
 const STORAGE_KEY_COURSES = 'kanban_edu_courses_v5';
 const STORAGE_KEY_USER = 'kanban_edu_user_v5';
 const STORAGE_KEY_COLUMNS = 'kanban_edu_column_order_v5';
-const STORAGE_KEY_NOTIFICATIONS = 'kanban_edu_notifications_v5';
+const LEGACY_STORAGE_KEY_NOTIFICATIONS = 'kanban_edu_notifications_v5';
+const STORAGE_KEY_NOTIFICATIONS_PREFIX = 'kanban_edu_notifications_v6_';
 
-export const INITIAL_NOTIFICATIONS: AppNotification[] = [
-  {
-    id: 'notif-1',
-    taskId: 'task-4',
-    courseTitle: 'Операционные системы',
-    taskTitle: 'Лабораторная работа №2: Межпроцессное взаимодействие IPC',
-    status: 'revision',
-    statusLabel: 'На доработке',
-    score: 65,
-    teacherName: 'Иванов Д.С.',
-    teacherComment: 'Реализация через FIFO корректна, однако не обработаны сигналы прерывания SIGINT и SIGTERM. Исправьте утечку дескрипторов в дочернем процессе и перезалейте.',
-    createdAt: '15 минут назад',
-    isRead: false,
-  },
-  {
-    id: 'notif-2',
-    taskId: 'task-5',
-    courseTitle: 'Операционные системы',
-    taskTitle: 'Лабораторная работа №1: Знакомство со средой и GCC',
-    status: 'done',
-    statusLabel: 'Зачтено',
-    score: 98,
-    teacherName: 'Иванов Д.С.',
-    teacherComment: 'Отличный структурированный Makefile и подробный отчет со скринами отладчика gdb. Зачтено без замечаний!',
-    createdAt: 'Вчера, 16:40',
-    isRead: false,
-  },
-  {
-    id: 'notif-3',
-    taskId: 'task-3',
-    courseTitle: 'Операционные системы',
-    taskTitle: 'Курсовой проект: Проектирование многопоточного диспетчера',
-    status: 'in_progress',
-    statusLabel: 'В работе',
-    teacherName: 'Иванов Д.С.',
-    teacherComment: 'Тема и техническое задание утверждены. Не забудьте синхронизировать очереди задач через мьютексы и условные переменные pthread_cond...',
-    createdAt: '2 дня назад',
-    isRead: true,
-  },
-];
+function getNotificationsKey(userId: string): string {
+  return `${STORAGE_KEY_NOTIFICATIONS_PREFIX}${userId}`;
+}
 
-export function getStoredNotifications(): AppNotification[] {
-  if (typeof window === 'undefined') return INITIAL_NOTIFICATIONS;
+export function getStoredNotifications(userId?: string | null): AppNotification[] {
+  if (typeof window === 'undefined' || !userId) return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_NOTIFICATIONS);
+    localStorage.removeItem(LEGACY_STORAGE_KEY_NOTIFICATIONS);
+    const raw = localStorage.getItem(getNotificationsKey(userId));
     if (raw) {
       return JSON.parse(raw);
-    } else {
-      localStorage.setItem(STORAGE_KEY_NOTIFICATIONS, JSON.stringify(INITIAL_NOTIFICATIONS));
-      return INITIAL_NOTIFICATIONS;
     }
+    return [];
   } catch (e) {
     console.error('Ошибка чтения уведомлений:', e);
-    return INITIAL_NOTIFICATIONS;
+    return [];
   }
 }
 
-export function setStoredNotifications(notifications: AppNotification[]): void {
-  if (typeof window === 'undefined') return;
+export function setStoredNotifications(userId: string, notifications: AppNotification[]): void {
+  if (typeof window === 'undefined' || !userId) return;
   try {
-    localStorage.setItem(STORAGE_KEY_NOTIFICATIONS, JSON.stringify(notifications));
+    localStorage.setItem(getNotificationsKey(userId), JSON.stringify(notifications));
   } catch (e) {
     console.error('Ошибка сохранения уведомлений:', e);
   }
 }
 
-export function addStoredNotification(notif: Omit<AppNotification, 'id' | 'createdAt' | 'isRead'>): AppNotification {
-  const current = getStoredNotifications();
+export function addStoredNotification(
+  userId: string,
+  notif: Omit<AppNotification, 'id' | 'createdAt' | 'isRead'>
+): AppNotification {
+  const current = getStoredNotifications(userId);
   const newNotif: AppNotification = {
     ...notif,
-    id: `notif-${Date.now()}`,
+    id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     createdAt: 'Только что',
     isRead: false,
   };
   const updated = [newNotif, ...current];
-  setStoredNotifications(updated);
+  setStoredNotifications(userId, updated);
   return newNotif;
 }
 
-export function markStoredNotificationsAsRead(): AppNotification[] {
-  const current = getStoredNotifications();
+export function markStoredNotificationsAsRead(userId: string): AppNotification[] {
+  const current = getStoredNotifications(userId);
   const updated = current.map((n) => ({ ...n, isRead: true }));
-  setStoredNotifications(updated);
+  setStoredNotifications(userId, updated);
   return updated;
 }
 
-export function markSingleStoredNotificationAsRead(id: string): AppNotification[] {
-  const current = getStoredNotifications();
+export function markSingleStoredNotificationAsRead(userId: string, id: string): AppNotification[] {
+  const current = getStoredNotifications(userId);
   const updated = current.map((n) => (n.id === id ? { ...n, isRead: true } : n));
-  setStoredNotifications(updated);
+  setStoredNotifications(userId, updated);
   return updated;
 }
 

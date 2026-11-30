@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Assignment, TaskPriority } from '@/types';
 import { createAssignment } from '@/lib/api';
 import { extractHashtags, getTagStyle } from '@/lib/tagUtils';
@@ -16,9 +16,12 @@ import {
   Upload,
 } from 'lucide-react';
 
+const INFO_TAGS = ['#инфо', '#лекция', '#объявление', '#информация'];
+
 interface CreateAssignmentModalProps {
   isOpen: boolean;
   courseId: string;
+  initialPriority?: TaskPriority;
   onClose: () => void;
   onAssignmentCreated: (assignment: Assignment) => void;
 }
@@ -26,19 +29,34 @@ interface CreateAssignmentModalProps {
 export const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
   isOpen,
   courseId,
+  initialPriority = 'normal',
   onClose,
   onAssignmentCreated,
 }) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<TaskPriority>('normal');
+  const [priority, setPriority] = useState<TaskPriority>(initialPriority);
   const [deadline, setDeadline] = useState('');
   const [maxScore, setMaxScore] = useState('100');
   const [attachedFiles, setAttachedFiles] = useState<{ name: string; size: string; url: string }[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (isOpen) {
+      setPriority(initialPriority);
+      setTitle('');
+      setDescription('');
+      setDeadline('');
+      setMaxScore('100');
+      setAttachedFiles([]);
+      setError(null);
+    }
+  }, [isOpen, initialPriority]);
+
   if (!isOpen) return null;
+
+  const isInfoMode = priority === 'info';
 
   // Извлечение тегов на лету для предпросмотра
   const previewTags = Array.from(
@@ -70,9 +88,18 @@ export const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
     setError(null);
     try {
       const isInfo = priority === 'info';
+      let finalTitle = title.trim();
+      if (isInfo) {
+        const titleTags = extractHashtags(finalTitle).map((t) => t.toLowerCase());
+        const hasInfoTag = titleTags.some((t) => INFO_TAGS.includes(t));
+        if (!hasInfoTag) {
+          finalTitle = `${finalTitle} #инфо`;
+        }
+      }
+
       const newAssign = await createAssignment({
         course_id: courseId,
-        title: title.trim(),
+        title: finalTitle,
         description: description.trim() || undefined,
         max_score: isInfo ? 0 : (maxScore ? parseInt(maxScore, 10) : 100),
         priority,
@@ -99,15 +126,15 @@ export const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
       <div className="w-full max-w-lg bg-white dark:bg-[#1c1c1c] rounded-3xl shadow-2xl border border-slate-200/90 dark:border-[#2a2a2a] overflow-hidden animate-in zoom-in-95 duration-150">
         <div className="p-5 border-b border-slate-100 dark:border-[#2a2a2a] flex items-center justify-between bg-slate-50/60 dark:bg-[#202020]/80">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-2xs">
-              <FilePlus className="w-4 h-4" />
+            <div className={`w-8 h-8 rounded-xl text-white flex items-center justify-center shadow-2xs ${isInfoMode ? 'bg-slate-600 dark:bg-neutral-600' : 'bg-blue-600'}`}>
+              {isInfoMode ? <Info className="w-4 h-4" /> : <FilePlus className="w-4 h-4" />}
             </div>
             <div>
               <h3 className="font-bold text-sm text-slate-900 dark:text-neutral-100 tracking-tight">
-                Создать задание для студентов
+                {isInfoMode ? 'Создать информационную карточку' : 'Создать задание для студентов'}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-neutral-400">
-                Задание появится в колонке «К выполнению»
+                {isInfoMode ? 'Карточка появится в колонке «Информация»' : 'Задание появится в колонке «К выполнению»'}
               </p>
             </div>
           </div>
@@ -129,12 +156,16 @@ export const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
           {/* Заголовок задания */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
-              Заголовок задания *
+              {isInfoMode ? 'Заголовок материала *' : 'Заголовок задания *'}
             </label>
             <input
               type="text"
               required
-              placeholder="Лабораторная работа №5: Потоки ввода-вывода #лабораторная #linux"
+              placeholder={
+                isInfoMode
+                  ? 'График консультаций и ссылки на учебник #инфо'
+                  : 'Лабораторная работа №5: Потоки ввода-вывода #лабораторная #linux'
+              }
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#252525] border border-slate-200 dark:border-[#333333] rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-900 dark:text-neutral-100 placeholder-slate-400 dark:placeholder-neutral-500"
@@ -143,7 +174,10 @@ export const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
             {/* Быстрые системные теги */}
             <div className="flex items-center gap-1.5 mt-2 flex-wrap">
               <span className="text-[10px] text-slate-400 dark:text-neutral-500 font-semibold">Добавить тег:</span>
-              {['#лабораторная', '#лекция', '#практика', '#курсовая', '#экзамен', '#инфо'].map((t) => (
+              {(isInfoMode
+                ? ['#инфо', '#лекция', '#объявление', '#информация']
+                : ['#лабораторная', '#лекция', '#практика', '#курсовая', '#экзамен', '#инфо']
+              ).map((t) => (
                 <button
                   key={t}
                   type="button"
@@ -278,7 +312,7 @@ export const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
               disabled={loading}
               className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs transition-all disabled:opacity-50"
             >
-              {loading ? 'Публикация...' : 'Опубликовать задание'}
+              {loading ? 'Публикация...' : isInfoMode ? 'Опубликовать материал' : 'Опубликовать задание'}
             </button>
           </div>
         </form>

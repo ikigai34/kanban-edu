@@ -167,6 +167,22 @@ export async function createCourse(data: {
     saveCoursePrefs(res.id, { color: data.color, code: data.code });
   }
 
+  // Автоматически привязываем учебную группу по умолчанию, чтобы задания сразу выдавались студентам
+  let attachedGroups: string[] = [];
+  try {
+    const allGroups = await getAllGroups();
+    const defaultGroup = allGroups.find((g) => g.name === 'ПО-41') || allGroups[0];
+    if (defaultGroup) {
+      await request(`/courses/${res.id}/groups`, {
+        method: 'POST',
+        body: JSON.stringify({ group_id: defaultGroup.id }),
+      });
+      attachedGroups = [defaultGroup.name];
+    }
+  } catch (err) {
+    console.warn('Не удалось автоматически привязать группу к курсу:', err);
+  }
+
   return {
     id: res.id,
     title: res.title,
@@ -174,7 +190,7 @@ export async function createCourse(data: {
     description: res.description,
     teacher_id: res.teacher_id,
     color: data.color || 'indigo',
-    groups: ['ПО-41'],
+    groups: attachedGroups.length > 0 ? attachedGroups : ['ПО-41'],
   };
 }
 
@@ -235,11 +251,32 @@ export async function createAssignment(data: {
       course_id: data.course_id,
       title: data.title,
       description: data.description || '',
-      order: data.order || 1,
-      max_score: data.max_score || 100,
+      order: data.order ?? 1,
+      max_score: data.max_score ?? 100,
     }),
   });
   return res;
+}
+
+export async function updateAssignment(
+  assignmentId: string,
+  data: {
+    title?: string;
+    description?: string | null;
+    order?: number;
+    max_score?: number | null;
+  }
+): Promise<Assignment> {
+  return request<Assignment>(`/assignments/${assignmentId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteAssignment(assignmentId: string): Promise<void> {
+  await request<void>(`/assignments/${assignmentId}`, {
+    method: 'DELETE',
+  });
 }
 
 // 4. Задачи Kanban из PostgreSQL

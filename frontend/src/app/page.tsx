@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import { User, Course, CourseColumn, StudentTask, Assignment, AppNotification, ToastMessage, TaskStatus } from '@/types';
+import { User, Course, CourseColumn, StudentTask, Assignment, AppNotification, ToastMessage, TaskStatus, TaskPriority } from '@/types';
 import {
   getCurrentUser,
   loginUser,
@@ -75,6 +75,7 @@ export default function Home() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isCreateCourseOpen, setIsCreateCourseOpen] = useState(false);
   const [isCreateAssignmentOpen, setIsCreateAssignmentOpen] = useState(false);
+  const [createAssignmentInitialPriority, setCreateAssignmentInitialPriority] = useState<TaskPriority>('normal');
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [isColumnFormOpen, setIsColumnFormOpen] = useState(false);
   const [editingColumn, setEditingColumn] = useState<CourseColumn | null>(null);
@@ -98,19 +99,15 @@ export default function Home() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  // Загрузка уведомлений при монтировании
-  useEffect(() => {
-    setNotifications(getStoredNotifications());
-  }, []);
-
   const handleMarkAllAsRead = () => {
-    const updated = markStoredNotificationsAsRead();
+    if (!currentUser?.id) return;
+    const updated = markStoredNotificationsAsRead(currentUser.id);
     setNotifications(updated);
   };
 
   const handleSelectNotification = (taskId?: string, notifId?: string) => {
-    if (notifId) {
-      const updated = markSingleStoredNotificationAsRead(notifId);
+    if (notifId && currentUser?.id) {
+      const updated = markSingleStoredNotificationAsRead(currentUser.id, notifId);
       setNotifications(updated);
     }
     if (taskId) {
@@ -148,22 +145,27 @@ export default function Home() {
   // Действие преподавателя (оценка / отправка на доработку) -> уведомление и тост
   const handleTeacherAction = (data: {
     taskId: string;
+    studentId: string;
     taskTitle: string;
     status: TaskStatus;
     score?: number | null;
     teacherComment?: string | null;
   }) => {
-    addStoredNotification({
-      taskId: data.taskId,
-      courseTitle: selectedCourse?.title,
-      taskTitle: data.taskTitle,
-      status: data.status,
-      statusLabel: STATUS_LABELS[data.status],
-      score: data.score,
-      teacherName: currentUser?.full_name || 'Преподаватель',
-      teacherComment: data.teacherComment,
-    });
-    setNotifications(getStoredNotifications());
+    if (data.studentId) {
+      addStoredNotification(data.studentId, {
+        taskId: data.taskId,
+        courseTitle: selectedCourse?.title,
+        taskTitle: data.taskTitle,
+        status: data.status,
+        statusLabel: STATUS_LABELS[data.status],
+        score: data.score,
+        teacherName: currentUser?.full_name || 'Преподаватель',
+        teacherComment: data.teacherComment,
+      });
+      if (currentUser?.id === data.studentId) {
+        setNotifications(getStoredNotifications(currentUser.id));
+      }
+    }
     addToast({
       title: data.taskTitle,
       description:
@@ -247,6 +249,7 @@ export default function Home() {
           }
         }
         setCurrentUser(user);
+        setNotifications(user ? getStoredNotifications(user.id) : []);
         await loadCourses(user);
       } catch (err) {
         console.error('Ошибка инициализации приложения:', err);
@@ -304,7 +307,7 @@ export default function Home() {
         bookmarkedIds = JSON.parse(localStorage.getItem('kanban_bookmarked_ids') || '[]');
       } catch {}
 
-      const enrichedTasks = rawTasks.map((t) => {
+      const enrichedTasks: StudentTask[] = rawTasks.map((t) => {
         const asgn = assignmentMap.get(t.assignment_id) || t.assignment;
         const isBookmarked = bookmarkedIds.includes(t.assignment_id) || bookmarkedIds.includes(t.id);
         let finalAsgn = asgn;
@@ -328,6 +331,33 @@ export default function Home() {
           } : undefined),
         };
       });
+
+      // Если в курсе преподавателя есть задания без карточек студентов (например, группы ещё не привязаны),
+      // показываем их на доске, чтобы преподаватель видел и мог редактировать/удалять эти задания
+      if (teacherRole) {
+        const coveredAssignmentIds = new Set(enrichedTasks.map((t) => t.assignment_id));
+        assignments.forEach((asgn) => {
+          if (!coveredAssignmentIds.has(asgn.id)) {
+            const isBookmarked = bookmarkedIds.includes(asgn.id);
+            const finalTags = isBookmarked
+              ? Array.from(new Set([...(asgn.tags || []), '#закладки']))
+              : asgn.tags;
+            enrichedTasks.push({
+              id: `unassigned-${asgn.id}`,
+              student_id: user?.id || '',
+              assignment_id: asgn.id,
+              status: 'todo',
+              position: asgn.order || 1,
+              created_at: asgn.created_at,
+              updated_at: asgn.created_at,
+              assignment: {
+                ...asgn,
+                tags: finalTags,
+              },
+            });
+          }
+        });
+      }
 
       setTasks(enrichedTasks);
 
@@ -443,11 +473,28 @@ export default function Home() {
     setCurrentUser(null);
     setTasks([]);
     setCourses([]);
+    setCustomColumns([]);
+    setCourseStudents([]);
+    setNotifications([]);
+    setSelectedCourseId(null);
+    setSelectedGroup(null);
+    setSelectedStudentId(null);
+    setSelectedTag(null);
+    setSearchQuery('');
     setIsAuthModalOpen(true);
   };
 
   const handleAuthSuccess = async (user: User) => {
+    setTasks([]);
+    setCustomColumns([]);
+    setCourseStudents([]);
+    setSelectedCourseId(null);
+    setSelectedGroup(null);
+    setSelectedStudentId(null);
+    setSelectedTag(null);
+    setSearchQuery('');
     setCurrentUser(user);
+    setNotifications(getStoredNotifications(user.id));
     setIsAuthModalOpen(false);
     await loadCourses(user);
   };
@@ -463,6 +510,7 @@ export default function Home() {
       }
       const user = await getCurrentUser();
       setCurrentUser(user);
+      setNotifications(user ? getStoredNotifications(user.id) : []);
       setSelectedGroup(null);
       setSelectedStudentId(null);
       await loadCourses(user);
@@ -478,6 +526,55 @@ export default function Home() {
       prev.map((t) => (t.id === updatedTask.id ? updatedTask : t))
     );
     setDrawerTask(updatedTask);
+  };
+
+  const handleAssignmentUpdated = (updatedAssignment: Assignment) => {
+    const parsedTags = Array.from(
+      new Set([
+        ...extractHashtags(updatedAssignment.title),
+        ...extractHashtags(updatedAssignment.description),
+      ])
+    );
+
+    const mergeAssignment = (prevAsgn?: Assignment): Assignment => {
+      const hadBookmark = prevAsgn?.tags?.some((tg) => tg.toLowerCase() === '#закладки');
+      const finalTags = hadBookmark
+        ? Array.from(new Set([...parsedTags, '#закладки']))
+        : parsedTags;
+      return {
+        ...prevAsgn,
+        ...updatedAssignment,
+        tags: finalTags,
+      };
+    };
+
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.assignment_id === updatedAssignment.id
+          ? { ...t, assignment: mergeAssignment(t.assignment) }
+          : t
+      )
+    );
+    setDrawerTask((prev) =>
+      prev && prev.assignment_id === updatedAssignment.id
+        ? { ...prev, assignment: mergeAssignment(prev.assignment) }
+        : prev
+    );
+    addToast({
+      title: updatedAssignment.title.replace(/#[a-zA-Zа-яА-ЯёЁ0-9_-]+/g, '').trim() || 'Задание',
+      description: 'Изменения задания сохранены',
+      type: 'success',
+    });
+  };
+
+  const handleAssignmentDeleted = (assignmentId: string) => {
+    setTasks((prev) => prev.filter((t) => t.assignment_id !== assignmentId));
+    handleCloseDrawer();
+    addToast({
+      title: 'Задание удалено',
+      description: 'Задание и карточки студентов удалены',
+      type: 'info',
+    });
   };
 
   const handleTasksChange = (updatedTasks: StudentTask[]) => {
@@ -535,9 +632,24 @@ export default function Home() {
       if (selectedCourseId === courseId) {
         setSelectedCourseId(remaining.length > 0 ? remaining[0].id : null);
       }
+      if (remaining.length === 0) {
+        setTasks([]);
+        setCustomColumns([]);
+        setCourseStudents([]);
+      }
       setEditingCourse(null);
-    } catch (err) {
+      addToast({
+        title: 'Дисциплина удалена',
+        description: 'Курс и связанные задания удалены',
+        type: 'info',
+      });
+    } catch (err: any) {
       console.error('Ошибка удаления дисциплины:', err);
+      addToast({
+        title: 'Не удалось удалить дисциплину',
+        description: err?.message || 'Ошибка сервера',
+        type: 'error',
+      });
     }
   };
 
@@ -755,7 +867,10 @@ export default function Home() {
             onToggleBookmark={handleToggleBookmark}
             currentUser={currentUser}
             courseTitle={selectedCourse?.title || ''}
-            onOpenCreateAssignment={() => setIsCreateAssignmentOpen(true)}
+            onOpenCreateAssignment={(columnId) => {
+              setCreateAssignmentInitialPriority(columnId === 'info' ? 'info' : 'normal');
+              setIsCreateAssignmentOpen(true);
+            }}
             onOpenCreateColumn={() => {
               setEditingColumn(null);
               setIsColumnFormOpen(true);
@@ -792,6 +907,8 @@ export default function Home() {
             onTaskUpdated={handleTaskUpdated}
             onTeacherAction={handleTeacherAction}
             onStudentSubmitted={handleStudentSubmitted}
+            onAssignmentUpdated={handleAssignmentUpdated}
+            onAssignmentDeleted={handleAssignmentDeleted}
           />
         </main>
       </div>
@@ -825,6 +942,7 @@ export default function Home() {
         <CreateAssignmentModal
           isOpen={isCreateAssignmentOpen}
           courseId={selectedCourseId}
+          initialPriority={createAssignmentInitialPriority}
           onClose={() => setIsCreateAssignmentOpen(false)}
           onAssignmentCreated={async () => {
             if (selectedCourseId && currentUser) {
