@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { User, Course, CourseColumn, StudentTask, Assignment, AppNotification, ToastMessage, TaskStatus, TaskPriority } from '@/types';
 import {
   getCurrentUser,
@@ -81,6 +81,7 @@ export default function Home() {
   const [editingColumn, setEditingColumn] = useState<CourseColumn | null>(null);
   const [deletingColumnInfo, setDeletingColumnInfo] = useState<{ column: CourseColumn; taskCount: number } | null>(null);
   const [loading, setLoading] = useState(true);
+  const latestRefreshIdRef = useRef(0);
 
   // Уведомления и всплывающие тосты
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -264,36 +265,49 @@ export default function Home() {
 
   // Загрузка задач, групп и студентов для выбранного курса
   const refreshTasks = useCallback(async (courseId: string, user: User | null) => {
+    const requestId = ++latestRefreshIdRef.current;
     try {
       const teacherRole = user?.role === 'teacher' || user?.role === 'admin';
 
-      // 1. Загрузка групп и студентов из БД
-      let students: { id: string; full_name: string; group: string }[] = [];
-      try {
-        const groups = await getCourseGroups(courseId);
-        const groupStudentPromises = groups.map(async (g) => {
-          const list = await getGroupStudents(g.id);
-          return list.map((s) => ({
-            id: s.id,
-            full_name: s.full_name,
-            group: g.name,
-          }));
-        });
-        const nested = await Promise.all(groupStudentPromises);
-        students = nested.flat();
-        setCourseStudents(students);
-      } catch (err) {
-        console.warn('Не удалось загрузить группы курса:', err);
-      }
+      const loadStudentsPromise = teacherRole
+        ? (async (): Promise<{ id: string; full_name: string; group: string }[]> => {
+            try {
+              const groups = await getCourseGroups(courseId);
+              const nested = await Promise.all(
+                groups.map(async (g) => {
+                  const list = await getGroupStudents(g.id);
+                  return list.map((s) => ({
+                    id: s.id,
+                    full_name: s.full_name,
+                    group: g.name,
+                  }));
+                })
+              );
+              return nested.flat();
+            } catch (err) {
+              console.warn('Не удалось загрузить группы курса:', err);
+              return [];
+            }
+          })()
+        : Promise.resolve<{ id: string; full_name: string; group: string }[]>([]);
 
-      // 2. Загрузка задач, заданий и кастомных столбцов курса
-      const [rawTasks, assignments, columns] = await Promise.all([
+      // Параллельная загрузка задач, заданий, столбцов и (для преподавателя) студентов курса
+      const [students, rawTasks, assignments, columns] = await Promise.all([
+        loadStudentsPromise,
         teacherRole
           ? getCourseTasksForTeacher(courseId)
           : getMyTasksForCourse(courseId),
         getCourseAssignments(courseId).catch(() => [] as Assignment[]),
         getCourseColumns(courseId).catch(() => [] as CourseColumn[]),
       ]);
+
+      if (requestId !== latestRefreshIdRef.current) return;
+
+      if (teacherRole) {
+        setCourseStudents(students);
+      } else {
+        setCourseStudents([]);
+      }
       setCustomColumns(columns);
 
       const assignmentMap = new Map<string, Assignment>();

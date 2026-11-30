@@ -227,7 +227,7 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
             </span>
           )}
 
-          <h4 className="text-sm font-semibold text-slate-800 dark:text-neutral-100 leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors break-words">
+          <h4 className="text-sm font-semibold text-slate-900 dark:text-white leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors break-words">
             {assignment?.title.replace(/#[a-zA-Zа-яА-ЯёЁ0-9_-]+/g, '').trim() || 'Без названия'}
           </h4>
         </div>
@@ -247,7 +247,7 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
             className={`p-1 rounded-lg transition-all ${
               isBookmarked
                 ? 'text-orange-500 bg-orange-50/80 dark:bg-orange-500/15 hover:bg-orange-100/70 dark:hover:bg-orange-500/25'
-                : 'text-slate-300 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300 hover:bg-slate-100/70 dark:hover:bg-white/5'
+                : 'text-slate-400 dark:text-neutral-400 hover:text-slate-700 dark:hover:text-neutral-200 hover:bg-slate-100/70 dark:hover:bg-white/5'
             }`}
           >
             <Bookmark
@@ -315,7 +315,7 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
 
       {/* 2. Текст описания */}
       {assignment?.description && (
-        <p className="text-xs text-slate-500 dark:text-neutral-400 leading-relaxed line-clamp-2">
+        <p className="text-xs text-slate-600 dark:text-neutral-300 leading-relaxed line-clamp-2">
           {assignment.description
             .replace(/[#*`>]/g, '')
             .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')

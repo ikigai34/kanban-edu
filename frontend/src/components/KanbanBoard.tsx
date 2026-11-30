@@ -378,7 +378,9 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     }
 
     // 1. ПЕРЕМЕЩЕНИЕ ВНУТРИ ОДНОЙ И ТОЙ ЖЕ КОЛОНКИ (включая 'info' и кастомные)
-    if (activeContainer === overContainer) {
+    // Важно: handleDragOver уже переносит карточку в целевую колонку в стейте,
+    // поэтому проверяем initialContainer === overContainer, чтобы смена колонки не попала сюда.
+    if (activeContainer === overContainer && (!initialContainer || initialContainer === overContainer)) {
       if (activeId !== overId) {
         const columnCards = tasks
           .filter((t) => getTaskContainer(t) === activeContainer)

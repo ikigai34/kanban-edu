@@ -4,7 +4,7 @@ import uuid
 from typing import List
 from fastapi import APIRouter, HTTPException, status, UploadFile, File, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, update
 from app.core.database import get_db
 from app.api.deps import get_current_user
 from app.models.user import User, UserRole
@@ -102,6 +102,21 @@ async def move_task(
                 status_code=403,
                 detail="Студентам запрещено перемещать задания в этот столбец",
             )
+
+    if (
+        current_user.role in (UserRole.ADMIN, UserRole.TEACHER)
+        and task.status == TaskStatus.TODO
+        and move_data.status == TaskStatus.TODO
+        and task.column_id != move_data.column_id
+    ):
+        await db.execute(
+            update(StudentTask)
+            .where(
+                StudentTask.assignment_id == task.assignment_id,
+                StudentTask.status == TaskStatus.TODO,
+            )
+            .values(column_id=move_data.column_id)
+        )
 
     task.status = move_data.status
     task.column_id = move_data.column_id

@@ -822,7 +822,8 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
             )}
           </section>
 
-          {/* Блок 4: Оценка работы преподавателем */}
+          {/* Блок 4: Оценка работы преподавателем (скрыт от студента, пока работа не оценена и нет комментария) */}
+          {(isTeacher || (task.score !== null && task.score !== undefined) || Boolean(task.teacher_comment?.trim())) && (
           <section className="bg-slate-50/70 dark:bg-[#252525]/40 border border-slate-200/80 dark:border-[#2a2a2a] rounded-2xl p-5 space-y-4">
             <h3 className="text-xs font-bold text-slate-600 dark:text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
               <Award className="w-4 h-4 text-slate-500 dark:text-neutral-400" />
@@ -887,6 +888,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
               </div>
             )}
           </section>
+          )}
         </>
       )}
     </div>
