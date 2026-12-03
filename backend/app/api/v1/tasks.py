@@ -81,6 +81,30 @@ async def move_task(
     if task.student_id != current_user.id and current_user.role not in (UserRole.ADMIN, UserRole.TEACHER):
         raise HTTPException(status_code=403, detail="нельзя перемещать чужую задачу")
 
+    # запрет возврата уже сданной или оценённой карточки обратно в «К выполнению» / «В работе»
+    if (
+        (task.score is not None or task.status in (TaskStatus.ON_REVIEW, TaskStatus.REVISION, TaskStatus.DONE))
+        and move_data.status in (TaskStatus.TODO, TaskStatus.IN_PROGRESS)
+        and move_data.status != task.status
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Нельзя вернуть сданную или оценённую работу в «К выполнению» или «В работе». Используйте «На доработке».",
+        )
+
+    # ограничения системных статусов для студента
+    if current_user.role == UserRole.STUDENT and move_data.status != task.status:
+        if task.status in (TaskStatus.ON_REVIEW, TaskStatus.REVISION, TaskStatus.DONE):
+            raise HTTPException(
+                status_code=403,
+                detail="Студент не может самостоятельно менять статус сданной или проверенной работы",
+            )
+        if move_data.status in (TaskStatus.ON_REVIEW, TaskStatus.REVISION, TaskStatus.DONE):
+            raise HTTPException(
+                status_code=403,
+                detail="Для сдачи работы используйте кнопку отправки на проверку",
+            )
+
     # если задача меняет столбец и это студент — проверяем ограничения кастомных столбцов
     if current_user.role == UserRole.STUDENT and task.column_id != move_data.column_id:
         if task.column_id is not None:

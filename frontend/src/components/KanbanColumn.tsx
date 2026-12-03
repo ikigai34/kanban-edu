@@ -98,7 +98,7 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
             </>
           )}
 
-          {isTeacher && onAddAssignment && (
+          {isTeacher && onAddAssignment && (column.id === 'info' || column.id === 'todo') && (
             <button
               onClick={() => onAddAssignment(column.id)}
               title="Добавить карточку"
@@ -145,8 +145,8 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
         )}
       </div>
 
-      {/* Нижняя кнопка для преподавателя */}
-      {isTeacher && onAddAssignment && (
+      {/* Нижняя кнопка для преподавателя (только в столбцах «Информация» и «К выполнению») */}
+      {isTeacher && onAddAssignment && (column.id === 'info' || column.id === 'todo') && (
         <div className="p-3 pt-0">
           <button
             onClick={() => onAddAssignment(column.id)}

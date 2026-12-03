@@ -49,7 +49,17 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     let errorDetail = 'Ошибка запроса к серверу';
     try {
       const errorData = await response.json();
-      errorDetail = errorData.detail || errorData.message || JSON.stringify(errorData);
+      if (Array.isArray(errorData.detail)) {
+        errorDetail = errorData.detail
+          .map((d: any) => d?.msg || JSON.stringify(d))
+          .join('; ');
+      } else if (typeof errorData.detail === 'string') {
+        errorDetail = errorData.detail;
+      } else if (errorData.detail) {
+        errorDetail = JSON.stringify(errorData.detail);
+      } else {
+        errorDetail = errorData.message || JSON.stringify(errorData);
+      }
     } catch {
       errorDetail = await response.text();
     }

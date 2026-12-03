@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 # Общие поля задания
 class AssignmentBase(BaseModel):
     title: str = Field(
-        min_length=2,
+        min_length=1,
         max_length=255,
         examples=["Лабораторная работа"]
     )
@@ -26,7 +26,7 @@ class AssignmentCreate(AssignmentBase):
 
 # данные для редактирования задания преподавателем
 class AssignmentUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=2, max_length=255)
+    title: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None)
     file_url: str | None = Field(default=None)
     order: int | None = Field(default=None, ge=0)

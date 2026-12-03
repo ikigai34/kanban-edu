@@ -270,6 +270,15 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
       return;
     }
 
+    // Запрет возврата уже сданных / оценённых карточек обратно в «К выполнению» или «В работе»
+    // (для возврата студенту используется столбец «На доработке»)
+    const isGradedOrSubmitted =
+      (activeItem.score !== null && activeItem.score !== undefined) ||
+      ['on_review', 'revision', 'done'].includes(activeContainer);
+    if (isGradedOrSubmitted && (overContainer === 'todo' || overContainer === 'in_progress')) {
+      return;
+    }
+
     // Ограничение для студента:
     // Карточки в «На проверке», «На доработке», «Сдано» и закрытых кастомных столбцах
     // студент может перемещать ТОЛЬКО внутри своего столбца!
@@ -363,6 +372,18 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
       (activeContainer === 'info' && overContainer !== 'info') ||
       (activeContainer !== 'info' && overContainer === 'info') ||
       (isTaskInfo(activeItem) && overContainer !== 'info')
+    ) {
+      return;
+    }
+
+    // Запрет возврата уже сданных / оценённых карточек обратно в «К выполнению» или «В работе»
+    const isGradedOrSubmitted =
+      (activeItem.score !== null && activeItem.score !== undefined) ||
+      ['on_review', 'revision', 'done'].includes(activeContainer);
+    if (
+      activeContainer !== overContainer &&
+      isGradedOrSubmitted &&
+      (overContainer === 'todo' || overContainer === 'in_progress')
     ) {
       return;
     }
